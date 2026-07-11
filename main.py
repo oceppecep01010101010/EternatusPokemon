@@ -1,7 +1,8 @@
 import discord
+import random
 from discord.ext import commands
 from config import TOKEN
-from logic import Pokemon
+from logic import Pokemon, Wizard, Fighter
 
 # Setting up intents for the bot
 intents = discord.Intents.default()  # Getting the default settings
@@ -20,19 +21,62 @@ async def on_ready():
 # The '!go' command
 @bot.command()
 async def go(ctx):
-    author = ctx.author.name  # Getting the name of the message's author
-    # Check whether the user already has a Pokémon. If not, then...
-    if author not in Pokemon.pokemons.keys():
-        pokemon = Pokemon(author)  # Creating a new Pokémon
-        await ctx.send(await pokemon.info())  # Sending information about the Pokémon
-        image_url = await pokemon.show_img()  # Getting the URL of the Pokémon image
+    author = ctx.author.name  # Dapatkan nama pengguna yang menggunakan perintah
+    if author not in Pokemon.pokemons:  # Periksa apakah pengguna ini memiliki Pokémon 
+        chance = random.randint(1, 3)  # Menghasilkan angka acak dari 1 hingga 3
+        # Buat objek Pokémon tergantung pada nomor acak
+        if chance == 1:
+            pokemon = Pokemon(author)  # Membuat Pokémon standar
+        elif chance == 2:
+            pokemon = Wizard(author)  # Membuat Pokémon Wizard 
+        elif chance == 3:
+            pokemon = Fighter(author)  # Membuat Pokémon Fighter 
+        await ctx.send(await pokemon.info())  # Mengirim informasi tentang Pokémon 
+        image_url = await pokemon.show_img()  # Mendapatkan URL gambar Pokémon
         if image_url:
-            embed = discord.Embed()  # Creating an embed message
-            embed.set_image(url=image_url)  # Setting up the Pokémon's image
-            await ctx.send(embed=embed)  # Sending an embedded message with an image
+            embed = discord.Embed()  # Membuat pesan yang disematkan (embed)
+            embed.set_image(url=image_url)  # Menyematkan gambar ke dalam pesan
+            await ctx.send(embed=embed)  # Mengirim sematan dengan gambar
         else:
-            await ctx.send("Failed to upload an image of the pokémon.")
+            await ctx.send("Gagal menampilkan gambar Pokémon.")  # Melaporkan kesalahan jika kami tidak dapat memuat gambar Pokémon 
     else:
-        await ctx.send("You've already created your own Pokémon.")  # A message that is printed whether a Pokémon has already been created
+        await ctx.send("Kamu berhasil mendapatkan Pokémon!")  # Menginformasikan kepada pengguna bahwa Pokémon telah dibuat
+
+@bot.command()
+async def attack(ctx):
+    target = ctx.message.mentions[0] if ctx.message.mentions else None  # Mendapatkan pengguna yang disebutkan dalam pesan
+    if target:  # Memeriksa apakah ada pengguna yang disebutkan
+        # Memeriksa apakah yang diserang dan yang bertahan memiliki Pokémon 
+        if target.name in Pokemon.pokemons and ctx.author.name in Pokemon.pokemons:
+            enemy = Pokemon.pokemons[target.name]  # Mendapatkan Pokémon pemain bertahan
+            attacker = Pokemon.pokemons[ctx.author.name]  # Mendapatkan Pokémon penyerang 
+            result = await attacker.attack(enemy)  # Melakukan serangan dan mendapatkan hasilnya
+            await ctx.send(result)  # Mengirimkan hasil serangan
+        else:
+            await ctx.send("Kedua player harus memiliki Pokémon untuk memulai pertempuran!")  # Mengumumkan bahwa setidaknya salah satu petarung tidak memiliki Pokémon 
+    else:
+        await ctx.send("Tentukan pengguna yang ingin Kalian serang dengan menyebut mereka.")  # Meminta untuk menyebutkan pengguna untuk menyerang
+
+# Feed Pokemon
+@bot.command()
+async def feed(ctx):
+    author = ctx.author.name
+
+    if author in Pokemon.pokemons:
+        pokemon = Pokemon.pokemons[author]
+        await ctx.send(pokemon.feed())
+    else:
+        await ctx.send("You don't have a Pokémon yet. Use **!go** first.")
+
+@bot.command()
+async def train(ctx):
+    author = ctx.author.name
+
+    if author in Pokemon.pokemons:
+        pokemon = Pokemon.pokemons[author]
+        await ctx.send(pokemon.train())
+    else:
+        await ctx.send("You don't have a Pokémon yet. Use **!go** first.")
+
 # Running the bot
 bot.run(TOKEN)
